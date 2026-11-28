@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlaytimeCounter</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2230;--mut:#667085;--line:#e3e6ec;--accent:#2563eb}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--fg:#e8ebf2;--mut:#98a2b3;--line:#2b3240;--accent:#6ea0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Hiragino Sans","Yu Gothic UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;color:var(--fg);padding:6px 14px;cursor:pointer;font:inherit}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .l{color:var(--mut);font-size:13px}.card .v{font-size:24px;font-weight:650;margin-top:2px}
+.card .s{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.card{margin-bottom:16px}
+h2{font-size:15px;margin:0 0 10px}
+#chart{position:relative}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--mut);font-size:11px}
+.grid{stroke:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+.legend button{border:0;background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center;padding:2px 0}
+.legend button.off{opacity:.35;text-decoration:line-through}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+#tip{position:absolute;pointer-events:none;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0002;display:none;z-index:3;min-width:150px}
+#tip b{display:block;margin-bottom:4px}#tip div{display:flex;justify-content:space-between;gap:14px}
+.rank{display:grid;grid-template-columns:minmax(80px,200px) 1fr 110px;gap:6px 10px;align-items:center}
+.rank .bar{height:12px;border-radius:6px}
+.rank .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rank .t{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>🎮 PlaytimeCounter</h1>
+  <div class="seg" id="range">
+    <button data-d="7">7日</button><button data-d="30" aria-pressed="true">30日</button>
+    <button data-d="90">90日</button><button data-d="365">1年</button>
+  </div>
+</header>
+<div class="cards" id="cards"></div>
+<section class="card"><h2>日毎のプレイ時間</h2><div id="chart"><div id="tip"></div></div><div class="legend" id="legend"></div></section>
+<section class="card"><h2>ゲーム別合計</h2><div class="rank" id="rank"></div></section>
+</main>
+<script>
+// 色覚多様性に配慮した 8 色 + その他(グレー)。ライト/ダーク共通で十分なコントラストを持つ値。
+const PAL=["#3b82f6","#f59e0b","#10b981","#ef4444","#8b5cf6","#06b6d4","#ec4899","#84cc16"],OTHER="#94a3b8";
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}時間${String(m).padStart(2,"0")}分`:`${m}分`};
+let days=30,data=null,hidden=new Set();
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+async function load(){
+  const r=await fetch(`/api/daily?days=${days}`);data=await r.json();draw();
+}
+function series(){
+  const to=new Date(data.to+"T00:00"),list=[];
+  for(let i=days-1;i>=0;i--){const d=new Date(to);d.setDate(d.getDate()-i);const k=ymd(d);list.push({k,d,g:data.days[k]||{}})}
+  const tot={};list.forEach(x=>{for(const g in x.g)tot[g]=(tot[g]||0)+x.g[g]});
+  const rank=Object.entries(tot).sort((a,b)=>b[1]-a[1]);
+  const color={};rank.forEach(([g],i)=>color[g]=i<PAL.length?PAL[i]:OTHER);
+  return{list,rank,color};
+}
+function draw(){
+  const{list,rank,color}=series();
+  const vis=g=>!hidden.has(g);
+  const sum=list.map(x=>Object.entries(x.g).filter(([g])=>vis(g)).reduce((a,[,v])=>a+v,0));
+  const total=sum.reduce((a,b)=>a+b,0),active=sum.filter(v=>v>0).length;
+  $("cards").innerHTML=[
+    ["合計",fmt(total),`${days}日間`],["1日平均",fmt(total/days),`プレイした日は ${fmt(active?total/active:0)}`],
+    ["最もプレイ",rank[0]?rank[0][0]:"-",rank[0]?fmt(rank[0][1]):""],
+    ["プレイした日",`${active} 日`,`${Math.round(active/days*100)}%`]
+  ].map(([l,v,s])=>`<div class="card"><div class="l">${l}</div><div class="v" title="${esc(v)}">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+  if(!rank.length){$("chart").innerHTML='<div class="empty">この期間の記録はありません。<code>playtimecounter track</code> を起動してください。</div>';$("legend").innerHTML="";$("rank").innerHTML="";return}
+  chart(list,rank,color,sum);
+  $("legend").innerHTML=rank.map(([g])=>`<button class="${vis(g)?"":"off"}" data-g="${esc(g)}"><span class="sw" style="background:${color[g]}"></span>${esc(g)}</button>`).join("");
+  const max=rank[0][1];
+  $("rank").innerHTML=rank.map(([g,v])=>`<div class="n" title="${esc(g)}">${esc(g)}</div><div><div class="bar" style="width:${Math.max(2,v/max*100)}%;background:${color[g]}"></div></div><div class="t">${fmt(v)}</div>`).join("");
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function chart(list,rank,color,sum){
+  const W=960,H=300,L=48,R=8,T=10,B=26,pw=W-L-R,ph=H-T-B;
+  const maxH=Math.max(1,...sum)/3600,step=[0.5,1,2,4,6,8,12,24].find(s=>maxH/s<=5)||24,top=Math.ceil(maxH/step)*step;
+  const y=h=>T+ph-h/top*ph,bw=pw/list.length,bar=Math.min(bw*.72,40);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="日毎のプレイ時間(積み上げ棒グラフ)">`;
+  for(let h=0;h<=top+1e-9;h+=step)s+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(h)}" y2="${y(h)}"/><text x="${L-6}" y="${y(h)+4}" text-anchor="end">${h}h</text>`;
+  const every=Math.ceil(list.length/12);
+  list.forEach((x,i)=>{
+    const cx=L+bw*i+bw/2;let acc=0;
+    for(const[g]of rank){if(hidden.has(g)||!x.g[g])continue;const h=x.g[g]/3600;
+      s+=`<rect x="${cx-bar/2}" y="${y(acc+h)}" width="${bar}" height="${Math.max(.5,y(acc)-y(acc+h))}" fill="${color[g]}" rx="2"/>`;acc+=h}
+    if(i%every===0||i===list.length-1)s+=`<text x="${cx}" y="${H-8}" text-anchor="middle">${x.d.getMonth()+1}/${x.d.getDate()}</text>`;
+    s+=`<rect class="hit" data-i="${i}" x="${L+bw*i}" y="${T}" width="${bw}" height="${ph}" fill="transparent"/>`;
+  });
+  $("chart").querySelector("svg")?.remove();$("chart").querySelector(".empty")?.remove();
+  $("chart").insertAdjacentHTML("afterbegin",s+"</svg>");
+  const tip=$("tip");
+  $("chart").onmousemove=e=>{
+    const t=e.target.closest(".hit");if(!t){tip.style.display="none";return}
+    const x=list[+t.dataset.i],rows=Object.entries(x.g).filter(([g])=>!hidden.has(g)).sort((a,b)=>b[1]-a[1]);
+    tip.innerHTML=`<b>${x.k}</b>`+(rows.length?rows.map(([g,v])=>`<div><span><span class="sw" style="background:${color[g]}"></span> ${esc(g)}</span><span>${fmt(v)}</span></div>`).join("")+`<div><b>合計</b><b>${fmt(sum[+t.dataset.i])}</b></div>`:"<div>記録なし</div>");
+    tip.style.display="block";const r=$("chart").getBoundingClientRect();
+    tip.style.left=Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-4)+"px";tip.style.top=Math.max(0,e.clientY-r.top-20)+"px";
+  };
+  $("chart").onmouseleave=()=>tip.style.display="none";
+}
+$("range").onclick=e=>{const b=e.target.closest("button");if(!b)return;days=+b.dataset.d;
+  document.querySelectorAll("#range button").forEach(x=>x.setAttribute("aria-pressed",x===b));load()};
+$("legend").onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.g;hidden.has(g)?hidden.delete(g):hidden.add(g);draw()};
+load();setInterval(load,60000);
+</script>
+</body>
+</html>
