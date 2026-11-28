@@ -47,3 +47,13 @@ fn steam_diff() {
     let added = steam::apply_snapshot(&db, &g(160), d(2026, 1, 2)).unwrap();
     assert_eq!(added["G"], 3600);
 }
+
+#[test]
+fn startup_files() {
+    use playtimecounter::startup::*;
+    let exe = std::path::Path::new("/opt/ptc");
+    let extra = vec!["--db".to_string(), "/x/a.db".to_string()];
+    assert!(systemd_unit(exe, &extra).contains("ExecStart=\"/opt/ptc\" \"--db\" \"/x/a.db\" track"));
+    assert_eq!(windows_command(exe, &[]), "\"/opt/ptc\" track --hidden");
+    assert!(launchd_plist(exe, &[]).contains("<string>track</string>"));
+}

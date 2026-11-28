@@ -16,6 +16,8 @@ playtimecounter track                 # ゲームと一緒に常駐させる(ス
 playtimecounter report --days 7       # 直近7日の日毎集計
 playtimecounter report --from 2026-11-01 --to 2026-11-30 --csv out.csv
 playtimecounter sync-steam            # 要 steam_api_key / steam_id
+playtimecounter install-startup       # ログイン時の自動起動を登録
+playtimecounter uninstall-startup     # 解除
 ```
 データは `~/.playtimecounter/playtime.db`、設定は `~/.playtimecounter/config.json`。
 
@@ -33,3 +35,9 @@ Steam の「ゲームの詳細」を公開設定にすると `sync-steam` が利
 ```bash
 cargo test
 ```
+
+## 自動起動
+`install-startup` が実行中のバイナリのパスで登録します(登録後に exe を移動した場合は再実行)。`--db` / `--config` を付けて実行するとその指定も引き継ぎます。
+- Windows: `HKCU\...\Run` に登録。ログイン時はコンソール非表示で起動
+- Linux: `~/.config/systemd/user/playtimecounter.service` を作成し `systemctl --user enable --now`
+- macOS: `~/Library/LaunchAgents/com.playtimecounter.plist` を作成し `launchctl load`

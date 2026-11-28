@@ -4,3 +4,4 @@ pub mod detect;
 pub mod report;
 pub mod steam;
 pub mod tracker;
+pub mod startup;
