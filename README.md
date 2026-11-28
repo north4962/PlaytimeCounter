@@ -1,6 +1,6 @@
 # PlaytimeCounter
 
-Steam と VALORANT(Riot) などで遊んだゲームの**日毎のプレイ時間**を集計するツール。Python 3.9+、標準ライブラリのみで動作します(`psutil` があれば自動で利用)。
+Steam と VALORANT(Riot) などで遊んだゲームの**日毎のプレイ時間**を集計するツール。Rust 製のシングルバイナリ(SQLite 同梱)。
 
 ## 仕組み
 - **プロセス監視 (`track`)**: 一定間隔でプロセスを確認し、起動〜終了をセッションとして SQLite に保存。
@@ -11,10 +11,11 @@ Steam と VALORANT(Riot) などで遊んだゲームの**日毎のプレイ時�
 
 ## 使い方
 ```bash
-python -m playtimecounter track                 # ゲームと一緒に常駐させる(スタートアップ登録推奨)
-python -m playtimecounter report --days 7       # 直近7日の日毎集計
-python -m playtimecounter report --from 2026-11-01 --to 2026-11-30 --csv out.csv
-python -m playtimecounter sync-steam            # 要 steam_api_key / steam_id
+cargo build --release   # target/release/playtimecounter
+playtimecounter track                 # ゲームと一緒に常駐させる(スタートアップ登録推奨)
+playtimecounter report --days 7       # 直近7日の日毎集計
+playtimecounter report --from 2026-11-01 --to 2026-11-30 --csv out.csv
+playtimecounter sync-steam            # 要 steam_api_key / steam_id
 ```
 データは `~/.playtimecounter/playtime.db`、設定は `~/.playtimecounter/config.json`。
 
@@ -30,5 +31,5 @@ Steam の「ゲームの詳細」を公開設定にすると `sync-steam` が利
 
 ## テスト
 ```bash
-python -m unittest discover tests
+cargo test
 ```
