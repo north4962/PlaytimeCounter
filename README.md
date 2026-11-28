@@ -48,3 +48,10 @@ cargo test
 - 日毎の積み上げ棒グラフ(ホバーで内訳)、ゲーム別合計、合計/1日平均/最多プレイなどのサマリ
 - 期間切替(7日/30日/90日/1年)、凡例クリックでゲームの表示切替、ライト/ダーク自動対応
 - 60秒ごとに自動更新(`track` の記録をリアルタイムに確認可能)
+
+## リリース(Windows exe の自動ビルド)
+`Cargo.toml` の version と一致するタグを push すると、GitHub Actions が Windows 上でテスト・ビルドし、exe を含む zip と SHA256 を Releases に公開します。
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+Actions タブの "Release" を手動実行(workflow_dispatch)すると、Release は作らずビルド成果物だけを確認できます。
