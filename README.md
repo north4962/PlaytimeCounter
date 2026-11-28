@@ -1,2 +1,34 @@
 # PlaytimeCounter
-ゲームのプレイ時間を集計する
+
+Steam と VALORANT(Riot) などで遊んだゲームの**日毎のプレイ時間**を集計するツール。Python 3.9+、標準ライブラリのみで動作します(`psutil` があれば自動で利用)。
+
+## 仕組み
+- **プロセス監視 (`track`)**: 一定間隔でプロセスを確認し、起動〜終了をセッションとして SQLite に保存。
+  - Steam: 実行ファイルが `steamapps/common/<ゲーム名>/` 配下なら自動でゲームと認識(フォルダ名が表示名)。
+  - VALORANT など Riot: `config.json` のプロセス名マップで認識(既定で VALORANT / League of Legends を登録)。
+  - 日跨ぎのプレイは 0 時で自動分割して日毎に集計。
+- **Steam API 同期 (`sync-steam`, 任意)**: Steam は日別履歴を公開していないため、総プレイ時間の前回との差分を当日分に加算し、トラッカー未起動中のプレイを補完(計測済み分は二重計上しません)。Riot は公式のプレイ時間 API が無いため、プロセス監視のみです。
+
+## 使い方
+```bash
+python -m playtimecounter track                 # ゲームと一緒に常駐させる(スタートアップ登録推奨)
+python -m playtimecounter report --days 7       # 直近7日の日毎集計
+python -m playtimecounter report --from 2026-11-01 --to 2026-11-30 --csv out.csv
+python -m playtimecounter sync-steam            # 要 steam_api_key / steam_id
+```
+データは `~/.playtimecounter/playtime.db`、設定は `~/.playtimecounter/config.json`。
+
+```json
+{
+  "poll_seconds": 15,
+  "steam_api_key": "YOUR_KEY",
+  "steam_id": "7656119xxxxxxxxxx",
+  "processes": {"MyGame.exe": ["My Game", "other"]}
+}
+```
+Steam の「ゲームの詳細」を公開設定にすると `sync-steam` が利用できます。
+
+## テスト
+```bash
+python -m unittest discover tests
+```
