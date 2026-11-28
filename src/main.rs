@@ -1,6 +1,6 @@
 use chrono::{Duration, Local, NaiveDate};
 use clap::{Parser, Subcommand};
-use playtimecounter::{config::Config, db::Db, report, startup, steam, tracker::Tracker};
+use playtimecounter::{config::Config, db::Db, gui, report, startup, steam, tracker::Tracker};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -21,6 +21,14 @@ enum Cmd {
         /// (Windows) コンソール無しで再起動して常駐。自動起動用
         #[arg(long, hide = true)]
         hidden: bool,
+    },
+    /// ブラウザでグラフ表示(ローカルのみ待ち受け)
+    Gui {
+        #[arg(long, default_value_t = 8787)]
+        port: u16,
+        /// ブラウザを自動で開かない
+        #[arg(long)]
+        no_open: bool,
     },
     /// ログイン時の自動起動を登録
     InstallStartup,
@@ -79,6 +87,7 @@ fn main() -> anyhow::Result<()> {
                 println!("CSV出力: {p}");
             }
         }
+        Cmd::Gui { port, no_open } => gui::serve(&db, port, !no_open)?,
         Cmd::InstallStartup | Cmd::UninstallStartup => unreachable!(),
         Cmd::SyncSteam => {
             anyhow::ensure!(

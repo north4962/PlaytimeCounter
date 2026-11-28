@@ -57,3 +57,21 @@ fn startup_files() {
     assert_eq!(windows_command(exe, &[]), "\"/opt/ptc\" track --hidden");
     assert!(launchd_plist(exe, &[]).contains("<string>track</string>"));
 }
+
+#[test]
+fn gui_routes() {
+    use playtimecounter::gui::route;
+    let db = Db::open(":memory:").unwrap();
+    let now = chrono::Local::now().naive_local();
+    db.start_session("VALORANT", "riot", now - Duration::hours(1)).unwrap();
+    db.heartbeat(1, now).unwrap();
+    let h = "127.0.0.1:8787";
+    assert_eq!(route(&db, "/", h, 8787).0, 200);
+    let (c, _, body) = route(&db, "/api/daily?days=7", h, 8787);
+    assert_eq!(c, 200);
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let secs: f64 = v["days"].as_object().unwrap().values().map(|g| g["VALORANT"].as_f64().unwrap()).sum();
+    assert_eq!(secs, 3600.0);
+    assert_eq!(route(&db, "/", "evil.com", 8787).0, 403);
+    assert_eq!(route(&db, "/x", h, 8787).0, 404);
+}

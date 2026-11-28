@@ -16,6 +16,7 @@ playtimecounter track                 # ゲームと一緒に常駐させる(ス
 playtimecounter report --days 7       # 直近7日の日毎集計
 playtimecounter report --from 2026-11-01 --to 2026-11-30 --csv out.csv
 playtimecounter sync-steam            # 要 steam_api_key / steam_id
+playtimecounter gui                   # ブラウザでグラフ表示 (--port 8787 / --no-open)
 playtimecounter install-startup       # ログイン時の自動起動を登録
 playtimecounter uninstall-startup     # 解除
 ```
@@ -41,3 +42,9 @@ cargo test
 - Windows: `HKCU\...\Run` に登録。ログイン時はコンソール非表示で起動
 - Linux: `~/.config/systemd/user/playtimecounter.service` を作成し `systemctl --user enable --now`
 - macOS: `~/Library/LaunchAgents/com.playtimecounter.plist` を作成し `launchctl load`
+
+## GUI(グラフ表示)
+`playtimecounter gui` で `127.0.0.1` 限定のローカルサーバを起動し、ブラウザを開きます。外部通信・外部ライブラリは不要です。
+- 日毎の積み上げ棒グラフ(ホバーで内訳)、ゲーム別合計、合計/1日平均/最多プレイなどのサマリ
+- 期間切替(7日/30日/90日/1年)、凡例クリックでゲームの表示切替、ライト/ダーク自動対応
+- 60秒ごとに自動更新(`track` の記録をリアルタイムに確認可能)
